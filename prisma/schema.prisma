@@ -1,0 +1,64 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model EmailConnector {
+  id                  String     @id @default(cuid())
+  name                String
+  smtpHost            String     @map("smtp_host")
+  smtpPort            Int        @map("smtp_port")
+  encryption          String     @default("tls") // tls, ssl, none
+  username            String
+  password            String     // Should be encrypted in production
+  fromEmailDefault    String     @map("from_email_default")
+  fromNameDefault     String     @map("from_name_default")
+  isActive            Boolean    @default(true) @map("is_active")
+  createdAt           DateTime   @default(now()) @map("created_at")
+  updatedAt           DateTime   @updatedAt @map("updated_at")
+  campaigns           Campaign[]
+
+  @@map("email_connectors")
+}
+
+model Campaign {
+  id                  String          @id @default(cuid())
+  name                String
+  subject             String
+  fromEmail           String          @map("from_email")
+  fromName            String          @map("from_name")
+  markdownTemplate    String          @map("markdown_template") @db.Text
+  status              String          @default("draft") // draft, sending, completed, failed, paused
+  totalRecipients     Int             @default(0) @map("total_recipients")
+  createdByUserId     String?         @map("created_by_user_id")
+  createdAt           DateTime        @default(now()) @map("created_at")
+  updatedAt           DateTime        @updatedAt @map("updated_at")
+  emailConnectorId    String?         @map("email_connector_id")
+  emailConnector      EmailConnector? @relation(fields: [emailConnectorId], references: [id])
+  emailJobs           EmailJob[]
+
+  @@map("campaigns")
+}
+
+model EmailJob {
+  id                  String    @id @default(cuid())
+  campaignId          String    @map("campaign_id")
+  toEmail             String    @map("to_email")
+  toName              String?   @map("to_name")
+  status              String    @default("queued") // queued, sending, sent, failed
+  errorMessage        String?   @map("error_message") @db.Text
+  createdAt           DateTime  @default(now()) @map("created_at")
+  sentAt              DateTime? @map("sent_at")
+  campaign            Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId])
+  @@index([status])
+  @@map("email_jobs")
+}
